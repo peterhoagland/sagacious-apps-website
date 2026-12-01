@@ -1,0 +1,1605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Rad Libs Collection Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0f0f13;
+      --surface: #1a1a24;
+      --surface2: #22222f;
+      --border: #2e2e42;
+      --accent: #7c3aed;
+      --accent-light: #a855f7;
+      --text: #e8e8f0;
+      --text-muted: #9090aa;
+      --danger: #ef4444;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── Auth overlay ── */
+    #auth-screen {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    .auth-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 40px 36px;
+      width: 100%;
+      max-width: 380px;
+      text-align: center;
+    }
+
+    .auth-card h1 { font-size: 1.4rem; margin-bottom: 6px; }
+    .auth-card p  { color: var(--text-muted); font-size: 0.9rem; margin-bottom: 28px; }
+
+    .auth-card input[type="password"] {
+      width: 100%;
+      padding: 12px 16px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-size: 1rem;
+      margin-bottom: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .auth-card input[type="password"]:focus { border-color: var(--accent-light); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 12px 24px;
+      border-radius: var(--radius);
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: opacity 0.15s, transform 0.1s, border-color 0.15s;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--accent); color: #fff; width: 100%; justify-content: center; }
+    .btn-primary:hover { opacity: 0.88; }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+    .btn-secondary:hover { border-color: var(--accent-light); }
+    .btn-sm { padding: 8px 14px; font-size: 0.82rem; }
+
+    #auth-error {
+      margin-top: 14px;
+      color: var(--danger);
+      font-size: 0.88rem;
+      min-height: 20px;
+    }
+
+    #lockout-timer {
+      margin-top: 10px;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+    }
+
+    /* ── App shell ── */
+    #app-screen { display: none; }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .topbar h1 { font-size: 1.1rem; flex: 1; white-space: nowrap; min-width: 190px; }
+
+    .topbar select, .toolbar select, .toolbar input[type="search"] {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: var(--radius);
+      font-size: 0.86rem;
+      font-family: 'Inter', sans-serif;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .topbar select:focus, .toolbar select:focus, .toolbar input[type="search"]:focus {
+      border-color: var(--accent-light);
+    }
+
+    #last-updated {
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      white-space: nowrap;
+    }
+
+    .main {
+      padding: 24px;
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    /* ── Loading / error ── */
+    #loading-msg, #empty-msg {
+      text-align: center;
+      color: var(--text-muted);
+      padding: 56px 16px;
+      font-size: 0.98rem;
+    }
+
+    /* ── KPI cards ── */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .kpi-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .kpi-value {
+      font-size: 1.65rem;
+      font-weight: 700;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .kpi-value.kpi-name {
+      font-size: 1.18rem;
+      line-height: 1.35;
+    }
+
+    .kpi-sub {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    /* ── Cards / panels ── */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 22px;
+      margin-bottom: 18px;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .panel-title {
+      font-size: 1rem;
+      font-weight: 600;
+    }
+
+    .panel-subtitle {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    /* ── Toolbar ── */
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .toolbar input[type="search"] {
+      min-width: 220px;
+      flex: 1;
+    }
+
+    .toolbar-spacer {
+      flex: 1;
+    }
+
+    .filter-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      cursor: pointer;
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    .filter-check input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--accent-light);
+      cursor: pointer;
+    }
+
+    .filter-check:hover { color: var(--text); }
+
+    .snapshot-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .baseline-text {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    /* ── Badges / pills ── */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      font-size: 0.71rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .pill-premium {
+      background: #281b45;
+      border-color: #7c3aed66;
+      color: #c4b5fd;
+    }
+
+    .pill-free {
+      background: #17332a;
+      border-color: #22c55e55;
+      color: var(--success);
+    }
+
+    .pill-retired {
+      background: #2f2314;
+      border-color: #f59e0b55;
+      color: var(--warning);
+    }
+
+    .pill-delta {
+      background: #17332a;
+      border-color: #22c55e55;
+      color: var(--success);
+    }
+
+    .pill-delta-zero {
+      background: var(--surface2);
+      border-color: var(--border);
+      color: var(--text-muted);
+    }
+
+    .pill-delta-neg {
+      background: #331919;
+      border-color: #ef444455;
+      color: var(--danger);
+    }
+
+    .pill-new {
+      background: #1d2d44;
+      border-color: #60a5fa66;
+      color: #93c5fd;
+    }
+
+    /* ── Icons / Avatars ── */
+    .col-icon-wrap {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      overflow: hidden;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .col-icon-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    /* ── Bar chart ── */
+    .chart-list {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .chart-row {
+      display: grid;
+      grid-template-columns: 36px 260px 1fr 150px;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .rank-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 24px;
+      border-radius: 6px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .rank-1 {
+      background: #3b2d12;
+      border-color: #f59e0b88;
+      color: #fbbf24;
+    }
+
+    .rank-2, .rank-3 {
+      background: #281b45;
+      border-color: #a855f766;
+      color: #d8b4fe;
+    }
+
+    .chart-label {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .chart-link {
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.88rem;
+      font-weight: 500;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .chart-link:hover {
+      color: var(--accent-light);
+      text-decoration: underline;
+    }
+
+    .chart-track {
+      height: 12px;
+      background: var(--surface2);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .chart-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-light));
+      transition: width 0.35s ease;
+      min-width: 0;
+    }
+
+    .chart-metric {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      font-size: 0.84rem;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .chart-metric strong { font-weight: 600; color: var(--text); }
+    .chart-metric span.muted { color: var(--text-muted); font-size: 0.78rem; }
+
+    @media (max-width: 780px) {
+      .chart-row {
+        grid-template-columns: 34px 1fr auto;
+        grid-template-rows: auto auto;
+        row-gap: 6px;
+      }
+      .chart-track {
+        grid-column: 2 / 4;
+      }
+    }
+
+    /* ── Comparison Table ── */
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      min-width: 820px;
+    }
+
+    thead th {
+      background: var(--surface2);
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      text-align: left;
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    thead th.sortable { cursor: pointer; }
+    thead th.sortable:hover { color: var(--text); }
+    thead th.num, tbody td.num, tfoot td.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background 0.12s;
+    }
+
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: #22222f88; }
+
+    tbody td, tfoot td {
+      padding: 10px 12px;
+      vertical-align: middle;
+    }
+
+    tfoot td {
+      background: var(--surface2);
+      border-top: 1px solid var(--border);
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .col-cell {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .col-meta {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .col-pack {
+      font-size: 0.73rem;
+      color: var(--text-muted);
+    }
+
+    .unlock-cell {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<!-- Auth Screen -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <h1>Collection Dashboard</h1>
+    <p>Sagacious Apps internal tool</p>
+    <input type="password" id="pass-input" placeholder="Passphrase" autocomplete="current-password">
+    <button class="btn btn-primary" id="unlock-btn" onclick="tryUnlock()">Unlock</button>
+    <div id="auth-error"></div>
+    <div id="lockout-timer"></div>
+  </div>
+</div>
+
+<!-- App Screen -->
+<div id="app-screen">
+  <div class="topbar">
+    <h1>📊 Collection Dashboard</h1>
+    <select id="db-select" onchange="switchDatabase()">
+      <option value="prod">🟢 Production DB</option>
+      <option value="dev">🔧 Dev DB</option>
+    </select>
+    <button class="btn btn-secondary btn-sm" onclick="refreshData()">↻ Refresh</button>
+    <span id="last-updated"></span>
+    <button class="btn btn-secondary btn-sm" onclick="exportCsv()">⬇ Export CSV</button>
+    <a id="review-link" class="btn btn-secondary btn-sm" href="review.html">📖 Story Review</a>
+    <button class="btn btn-secondary btn-sm" onclick="logout()">Log out</button>
+  </div>
+
+  <div class="main">
+    <div id="loading-msg">Loading collections from Firebase…</div>
+    <div id="empty-msg" style="display:none;">No matching collections found.</div>
+
+    <div id="dashboard-content" style="display:none;">
+      <!-- KPI Grid -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Total Unlocks</div>
+          <div class="kpi-value" id="kpi-total-unlocks">0</div>
+          <div class="kpi-sub" id="kpi-total-sub">—</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Avg Unlocks / Pack</div>
+          <div class="kpi-value" id="kpi-avg-unlocks">0.0</div>
+          <div class="kpi-sub" id="kpi-avg-sub">—</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">#1 Most Popular</div>
+          <div class="kpi-value kpi-name" id="kpi-top-name">—</div>
+          <div class="kpi-sub" id="kpi-top-sub">—</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Fastest Velocity</div>
+          <div class="kpi-value kpi-name" id="kpi-fast-name">—</div>
+          <div class="kpi-sub" id="kpi-fast-sub">—</div>
+        </div>
+      </div>
+
+      <!-- Toolbar -->
+      <div class="panel">
+        <div class="toolbar">
+          <div class="toolbar-group">
+            <select id="sort-select" onchange="onSortSelectChange()">
+              <option value="unlocks_desc">Total Unlocks (High → Low)</option>
+              <option value="velocity_desc">Unlocks / Day (Fastest)</option>
+              <option value="delta_desc">Growth Since Baseline</option>
+              <option value="newest">Newest Uploaded</option>
+              <option value="oldest">Oldest Uploaded</option>
+              <option value="stories_desc">Story Count (Most)</option>
+              <option value="name_asc">Name (A → Z)</option>
+            </select>
+            <label class="filter-check" title="Hide free collections such as Bonus Set 1 &amp; 2">
+              <input type="checkbox" id="filter-premium" checked onchange="renderDashboard()">
+              Premium only
+            </label>
+            <label class="filter-check" title="Include collections marked isRetired">
+              <input type="checkbox" id="filter-retired" onchange="renderDashboard()">
+              Include retired
+            </label>
+          </div>
+          <input type="search" id="search-input" placeholder="Search name, pack ID, or tags…" oninput="renderDashboard()">
+          <div class="snapshot-bar">
+            <button class="btn btn-secondary btn-sm" onclick="saveSnapshot()" title="Store current unlock counts locally in this browser as a baseline for future comparison">📸 Save Snapshot</button>
+            <span class="baseline-text" id="baseline-status">No baseline saved</span>
+            <button class="btn btn-secondary btn-sm" id="clear-snapshot-btn" onclick="clearSnapshot()" style="display:none;">Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Visual Bar Chart -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title" id="chart-title">Popularity by Total Unlocks</div>
+          <div class="panel-subtitle" id="chart-subtitle">Click any title to inspect stories in Story Review</div>
+        </div>
+        <div class="chart-list" id="chart-list"></div>
+      </div>
+
+      <!-- Detailed Table -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Collection Comparison</div>
+          <div class="panel-subtitle" id="table-subtitle">0 collections</div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th class="sortable" data-col="name">Collection <span class="sort-ind"></span></th>
+                <th>Type</th>
+                <th class="num sortable" data-col="stories">Stories <span class="sort-ind"></span></th>
+                <th class="num sortable" data-col="unlocks">Unlocks <span class="sort-ind"></span></th>
+                <th class="num sortable" data-col="share">Share <span class="sort-ind"></span></th>
+                <th class="num sortable" data-col="daysLive">Days Live <span class="sort-ind"></span></th>
+                <th class="num sortable" data-col="velocity">Unlocks/Day <span class="sort-ind"></span></th>
+                <th class="sortable" data-col="uploaded">Uploaded <span class="sort-ind"></span></th>
+                <th>Icon</th>
+              </tr>
+            </thead>
+            <tbody id="table-body"></tbody>
+            <tfoot id="table-foot"></tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ── Config ──────────────────────────────────────────────────────────────────
+  const DB_URLS = {
+    prod: 'https://radlibsapp-default-rtdb.firebaseio.com',
+    dev:  'https://radlibsapp-dev.firebaseio.com'
+  };
+  const PASS_HASH     = '852e7ab220b8ef8b902bb2a6bbc8c8ba611ef55e8ea42d7f6f82c3e2f87fe6fa';
+  const SESSION_KEY   = 'rl_review_auth';
+  const LOCKOUT_KEY   = 'rl_review_lockout';
+  const SNAPSHOT_KEY  = 'rl_dashboard_snapshots_v1';
+  const MAX_ATTEMPTS  = 5;
+  const BASE_DELAY_MS = 30000;
+
+  // ── State (declared before startup check) ──────────────────────────────────
+  const urlParams = new URLSearchParams(window.location.search);
+  const initialDb = urlParams.get('db');
+  let currentDb = (initialDb && DB_URLS[initialDb]) ? initialDb : 'prod';
+  let DB_URL = DB_URLS[currentDb];
+
+  let allCollections = [];
+  let sortCol = 'unlocks';
+  let sortDir = 'desc';
+  let countdownTimer = null;
+
+  document.getElementById('db-select').value = currentDb;
+  updateReviewLink();
+
+  // ── Brute-force state ───────────────────────────────────────────────────────
+  function getLockout() {
+    try { return JSON.parse(localStorage.getItem(LOCKOUT_KEY)) || { attempts: 0, until: 0 }; }
+    catch { return { attempts: 0, until: 0 }; }
+  }
+
+  function saveLockout(state) {
+    localStorage.setItem(LOCKOUT_KEY, JSON.stringify(state));
+  }
+
+  function isLockedOut() {
+    return getLockout().until > Date.now();
+  }
+
+  function remainingSeconds() {
+    return Math.ceil((getLockout().until - Date.now()) / 1000);
+  }
+
+  function startCountdown() {
+    clearInterval(countdownTimer);
+    const el  = document.getElementById('lockout-timer');
+    const btn = document.getElementById('unlock-btn');
+
+    function tick() {
+      const rem = remainingSeconds();
+      if (rem <= 0) {
+        clearInterval(countdownTimer);
+        el.textContent = '';
+        btn.disabled = false;
+        document.getElementById('auth-error').textContent = '';
+      } else {
+        const m = Math.floor(rem / 60), s = rem % 60;
+        el.textContent = `Try again in ${m}:${String(s).padStart(2, '0')}`;
+        btn.disabled = true;
+      }
+    }
+    tick();
+    countdownTimer = setInterval(tick, 1000);
+  }
+
+  async function sha256(str) {
+    const buf  = new TextEncoder().encode(str);
+    const hash = await crypto.subtle.digest('SHA-256', buf);
+    return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  async function tryUnlock() {
+    if (isLockedOut()) { startCountdown(); return; }
+
+    const passInput = document.getElementById('pass-input');
+    const errEl     = document.getElementById('auth-error');
+    const btn       = document.getElementById('unlock-btn');
+
+    btn.disabled = true;
+    btn.textContent = 'Checking…';
+
+    const hash = await sha256(passInput.value.trim());
+
+    if (hash === PASS_HASH) {
+      saveLockout({ attempts: 0, until: 0 });
+      sessionStorage.setItem(SESSION_KEY, '1');
+      showApp();
+    } else {
+      const state = getLockout();
+      state.attempts += 1;
+
+      if (state.attempts >= MAX_ATTEMPTS) {
+        const round = Math.floor(state.attempts / MAX_ATTEMPTS);
+        state.until = Date.now() + BASE_DELAY_MS * Math.pow(2, round - 1);
+        errEl.textContent = 'Too many failed attempts.';
+        startCountdown();
+      } else {
+        const left = MAX_ATTEMPTS - state.attempts;
+        errEl.textContent = `Incorrect passphrase. ${left} attempt${left === 1 ? '' : 's'} remaining.`;
+        btn.disabled = false;
+        btn.textContent = 'Unlock';
+      }
+
+      saveLockout(state);
+      passInput.value = '';
+    }
+  }
+
+  function logout() {
+    sessionStorage.removeItem(SESSION_KEY);
+    document.getElementById('app-screen').style.display = 'none';
+    document.getElementById('auth-screen').style.display = 'flex';
+  }
+
+  document.getElementById('pass-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') tryUnlock();
+  });
+
+  // ── Navigation / DB Switching ───────────────────────────────────────────────
+  function updateReviewLink() {
+    const link = document.getElementById('review-link');
+    link.href = `review.html?db=${encodeURIComponent(currentDb)}`;
+  }
+
+  function showApp() {
+    document.getElementById('auth-screen').style.display = 'none';
+    document.getElementById('app-screen').style.display  = 'block';
+    loadDashboardData();
+  }
+
+  function switchDatabase() {
+    currentDb = document.getElementById('db-select').value;
+    DB_URL = DB_URLS[currentDb];
+    updateReviewLink();
+    refreshData();
+  }
+
+  function refreshData() {
+    document.getElementById('dashboard-content').style.display = 'none';
+    document.getElementById('empty-msg').style.display = 'none';
+    document.getElementById('loading-msg').style.display = 'block';
+    document.getElementById('loading-msg').textContent = 'Loading collections from Firebase…';
+    allCollections = [];
+    loadDashboardData();
+  }
+
+  // ── Firebase Data Loading & Normalization ───────────────────────────────────
+  function sanitizeIconKey(iconImage) {
+    if (!iconImage) return '';
+    const base = String(iconImage).split('/').pop().replace(/\.[^.]+$/, '');
+    return base.toLowerCase().replace(/[^a-z0-9_]/g, '');
+  }
+
+  function countStories(stories) {
+    if (!stories) return 0;
+    if (Array.isArray(stories)) return stories.filter(Boolean).length;
+    if (typeof stories === 'object') return Object.keys(stories).length;
+    return 0;
+  }
+
+  function normalizeCollections(radlibsData, iconsMap) {
+    if (!radlibsData || typeof radlibsData !== 'object') return [];
+    const nowMs = Date.now();
+    const result = [];
+
+    for (const [name, c] of Object.entries(radlibsData)) {
+      if (!c || typeof c !== 'object') continue;
+
+      const packId      = c.packId || c.PackId || '';
+      const description = c.description || c.Description || '';
+      const rawTags     = c.tags ?? c.Tags ?? '';
+      const tags        = Array.isArray(rawTags) ? rawTags.join(' ') : String(rawTags);
+      const isPremium   = Boolean(c.isPremium ?? c.IsPremium ?? false);
+      const isRetired   = Boolean(c.isRetired ?? c.IsRetired ?? false);
+      const creditCost  = Number(c.creditCost ?? c.CreditCost ?? 1) || 1;
+      const unlockCount = Number(c.unlockCount ?? c.UnlockCount ?? 0) || 0;
+      const uploadedAt  = c.uploadedAt || c.UploadedAt || '';
+      const uploadedMs  = uploadedAt ? Date.parse(uploadedAt) : NaN;
+      const daysLiveFloat = !Number.isNaN(uploadedMs) ? Math.max(0, (nowMs - uploadedMs) / 86400000) : null;
+      const unlocksPerDay = daysLiveFloat !== null ? unlockCount / Math.max(1, daysLiveFloat) : 0;
+      const storyCount  = countStories(c.stories ?? c.Stories);
+
+      const iconImage = c.iconImage || c.IconImage || '';
+      const iconUrl   = c.iconUrl || c.IconUrl || '';
+      const iconHash  = c.iconHash || c.IconHash || '';
+      const iconKey   = sanitizeIconKey(iconImage);
+
+      let iconSrc = null;
+      let iconStatus = 'Default';
+      const remoteEntry = (iconsMap && iconKey) ? iconsMap[iconKey] : null;
+
+      if (remoteEntry && remoteEntry.base64Data) {
+        const mime = remoteEntry.contentType || 'image/png';
+        iconSrc = `data:${mime};base64,${remoteEntry.base64Data}`;
+        iconStatus = 'Remote';
+      } else if (typeof iconUrl === 'string' && iconUrl.startsWith('https://')) {
+        iconSrc = iconUrl;
+        iconStatus = 'Remote URL';
+      } else if (iconImage) {
+        iconStatus = 'Bundled';
+      }
+
+      result.push({
+        name,
+        packId,
+        description,
+        tags,
+        isPremium,
+        isRetired,
+        creditCost,
+        unlockCount,
+        uploadedAt,
+        uploadedMs,
+        daysLiveFloat,
+        unlocksPerDay,
+        storyCount,
+        iconImage,
+        iconHash,
+        iconSrc,
+        iconStatus
+      });
+    }
+
+    return result;
+  }
+
+  async function fetchJsonSafe(url, allowFail) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) {
+        if (allowFail) return null;
+        throw new Error(`HTTP ${res.status} (${res.statusText || 'Error'})`);
+      }
+      return await res.json();
+    } catch (err) {
+      if (allowFail) return null;
+      throw err;
+    }
+  }
+
+  async function loadDashboardData() {
+    try {
+      const [radlibsData, iconsMap] = await Promise.all([
+        fetchJsonSafe(`${DB_URL}/radlibs.json`, false),
+        fetchJsonSafe(`${DB_URL}/story_packs/_icons.json`, true)
+      ]);
+
+      document.getElementById('loading-msg').style.display = 'none';
+
+      if (!radlibsData) {
+        document.getElementById('empty-msg').style.display = 'block';
+        return;
+      }
+
+      allCollections = normalizeCollections(radlibsData, iconsMap);
+      document.getElementById('dashboard-content').style.display = 'block';
+      document.getElementById('last-updated').textContent = `Updated ${formatTime(new Date())}`;
+
+      renderDashboard();
+    } catch (err) {
+      document.getElementById('loading-msg').style.display = 'block';
+      document.getElementById('loading-msg').textContent = `Error loading collections: ${err.message}`;
+    }
+  }
+
+  // ── Snapshot Storage ────────────────────────────────────────────────────────
+  function getAllSnapshots() {
+    try { return JSON.parse(localStorage.getItem(SNAPSHOT_KEY)) || {}; }
+    catch { return {}; }
+  }
+
+  function getActiveBaseline() {
+    const all = getAllSnapshots();
+    return all[currentDb] || null;
+  }
+
+  function saveSnapshot() {
+    if (!allCollections.length) return;
+    const all = getAllSnapshots();
+    const counts = {};
+    for (const c of allCollections) {
+      counts[c.name] = c.unlockCount;
+    }
+    all[currentDb] = {
+      savedAt: new Date().toISOString(),
+      counts
+    };
+    localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(all));
+    renderDashboard();
+  }
+
+  function clearSnapshot() {
+    const all = getAllSnapshots();
+    delete all[currentDb];
+    localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(all));
+    renderDashboard();
+  }
+
+  // ── Sorting & Filtering ─────────────────────────────────────────────────────
+  function getFilteredAndSorted() {
+    const premiumOnly    = document.getElementById('filter-premium').checked;
+    const includeRetired = document.getElementById('filter-retired').checked;
+    const query          = document.getElementById('search-input').value.trim().toLowerCase();
+    const baseline       = getActiveBaseline();
+
+    const filtered = allCollections.filter(c => {
+      if (premiumOnly && !c.isPremium) return false;
+      if (!includeRetired && c.isRetired) return false;
+      if (query) {
+        const haystack = `${c.name} ${c.packId} ${c.tags} ${c.description}`.toLowerCase();
+        if (!haystack.includes(query)) return false;
+      }
+      return true;
+    });
+
+    const totalUnlocks = filtered.reduce((sum, c) => sum + c.unlockCount, 0);
+
+    const enriched = filtered.map(c => {
+      let delta = null;
+      let isNewSinceBaseline = false;
+      if (baseline && baseline.counts) {
+        if (Object.prototype.hasOwnProperty.call(baseline.counts, c.name)) {
+          delta = c.unlockCount - baseline.counts[c.name];
+        } else {
+          isNewSinceBaseline = true;
+        }
+      }
+      const sharePct = totalUnlocks > 0 ? (c.unlockCount / totalUnlocks) * 100 : 0;
+      return { ...c, delta, isNewSinceBaseline, sharePct };
+    });
+
+    enriched.sort((a, b) => compareRows(a, b, sortCol, sortDir));
+    return { rows: enriched, totalUnlocks, baseline };
+  }
+
+  function compareRows(a, b, col, dir) {
+    const mult = dir === 'asc' ? 1 : -1;
+    let cmp = 0;
+
+    switch (col) {
+      case 'name':
+        cmp = a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+        break;
+      case 'stories':
+        cmp = a.storyCount - b.storyCount;
+        break;
+      case 'velocity':
+        cmp = a.unlocksPerDay - b.unlocksPerDay;
+        break;
+      case 'daysLive': {
+        const da = a.daysLiveFloat !== null ? a.daysLiveFloat : -1;
+        const db = b.daysLiveFloat !== null ? b.daysLiveFloat : -1;
+        cmp = da - db;
+        break;
+      }
+      case 'uploaded': {
+        const ua = !Number.isNaN(a.uploadedMs) ? a.uploadedMs : 0;
+        const ub = !Number.isNaN(b.uploadedMs) ? b.uploadedMs : 0;
+        cmp = ua - ub;
+        break;
+      }
+      case 'delta': {
+        const da = a.delta !== null ? a.delta : (a.isNewSinceBaseline ? a.unlockCount : -Infinity);
+        const db = b.delta !== null ? b.delta : (b.isNewSinceBaseline ? b.unlockCount : -Infinity);
+        cmp = da - db;
+        break;
+      }
+      case 'share':
+      case 'unlocks':
+      default:
+        cmp = a.unlockCount - b.unlockCount;
+        break;
+    }
+
+    if (cmp !== 0) return cmp * mult;
+    if (a.unlockCount !== b.unlockCount) return b.unlockCount - a.unlockCount;
+    return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+  }
+
+  function onSortSelectChange() {
+    const val = document.getElementById('sort-select').value;
+    switch (val) {
+      case 'velocity_desc': sortCol = 'velocity'; sortDir = 'desc'; break;
+      case 'delta_desc':    sortCol = 'delta';    sortDir = 'desc'; break;
+      case 'newest':        sortCol = 'uploaded'; sortDir = 'desc'; break;
+      case 'oldest':        sortCol = 'uploaded'; sortDir = 'asc';  break;
+      case 'stories_desc':  sortCol = 'stories';  sortDir = 'desc'; break;
+      case 'name_asc':      sortCol = 'name';     sortDir = 'asc';  break;
+      case 'unlocks_desc':
+      default:              sortCol = 'unlocks';  sortDir = 'desc'; break;
+    }
+    renderDashboard();
+  }
+
+  function syncSortDropdown() {
+    const sel = document.getElementById('sort-select');
+    if (sortCol === 'unlocks'  && sortDir === 'desc') sel.value = 'unlocks_desc';
+    else if (sortCol === 'velocity' && sortDir === 'desc') sel.value = 'velocity_desc';
+    else if (sortCol === 'delta'    && sortDir === 'desc') sel.value = 'delta_desc';
+    else if (sortCol === 'uploaded' && sortDir === 'desc') sel.value = 'newest';
+    else if (sortCol === 'uploaded' && sortDir === 'asc')  sel.value = 'oldest';
+    else if (sortCol === 'stories'  && sortDir === 'desc') sel.value = 'stories_desc';
+    else if (sortCol === 'name'     && sortDir === 'asc')  sel.value = 'name_asc';
+  }
+
+  document.querySelectorAll('thead th.sortable').forEach(th => {
+    th.addEventListener('click', () => {
+      const col = th.dataset.col;
+      if (sortCol === col) {
+        sortDir = sortDir === 'desc' ? 'asc' : 'desc';
+      } else {
+        sortCol = col;
+        sortDir = col === 'name' ? 'asc' : 'desc';
+      }
+      syncSortDropdown();
+      renderDashboard();
+    });
+  });
+
+  // ── Formatting Helpers ──────────────────────────────────────────────────────
+  function formatTime(d) {
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+
+  function formatShortDate(iso) {
+    if (!iso) return '—';
+    const ms = Date.parse(iso);
+    if (Number.isNaN(ms)) return '—';
+    return new Date(ms).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  function formatIsoDate(iso) {
+    if (!iso) return '—';
+    const ms = Date.parse(iso);
+    if (Number.isNaN(ms)) return '—';
+    return new Date(ms).toISOString().slice(0, 10);
+  }
+
+  function formatDaysLive(days) {
+    if (days === null || Number.isNaN(days)) return '—';
+    if (days < 1) return '<1d';
+    return `${Math.floor(days)}d`;
+  }
+
+  function hueFromString(str) {
+    let h = 0;
+    for (let i = 0; i < str.length; i++) {
+      h = (h * 31 + str.charCodeAt(i)) % 360;
+    }
+    return h;
+  }
+
+  function createIconElement(col) {
+    const wrap = document.createElement('div');
+    wrap.className = 'col-icon-wrap';
+    if (col.iconSrc) {
+      const img = document.createElement('img');
+      img.src = col.iconSrc;
+      img.alt = '';
+      img.loading = 'lazy';
+      wrap.appendChild(img);
+    } else {
+      const hue = hueFromString(col.name);
+      wrap.style.background = `hsl(${hue}, 48%, 32%)`;
+      wrap.style.borderColor = `hsl(${hue}, 55%, 45%)`;
+      wrap.textContent = (col.name.trim()[0] || '?').toUpperCase();
+    }
+    return wrap;
+  }
+
+  function createDeltaPill(row) {
+    if (row.delta !== null) {
+      const pill = document.createElement('span');
+      if (row.delta > 0) {
+        pill.className = 'pill pill-delta';
+        pill.textContent = `+${row.delta}`;
+      } else if (row.delta < 0) {
+        pill.className = 'pill pill-delta-neg';
+        pill.textContent = `${row.delta}`;
+      } else {
+        pill.className = 'pill pill-delta-zero';
+        pill.textContent = '+0';
+      }
+      return pill;
+    }
+    if (row.isNewSinceBaseline) {
+      const pill = document.createElement('span');
+      pill.className = 'pill pill-new';
+      pill.textContent = 'NEW';
+      return pill;
+    }
+    return null;
+  }
+
+  function createTypePill(row) {
+    const pill = document.createElement('span');
+    if (row.isRetired) {
+      pill.className = 'pill pill-retired';
+      pill.textContent = 'Retired';
+    } else if (row.isPremium) {
+      pill.className = 'pill pill-premium';
+      pill.textContent = 'Premium';
+    } else {
+      pill.className = 'pill pill-free';
+      pill.textContent = 'Free';
+    }
+    return pill;
+  }
+
+  function reviewUrlFor(colName) {
+    return `review.html?collection=${encodeURIComponent(colName)}&db=${encodeURIComponent(currentDb)}`;
+  }
+
+  // ── Render Dashboard ────────────────────────────────────────────────────────
+  function renderDashboard() {
+    const { rows, totalUnlocks, baseline } = getFilteredAndSorted();
+
+    // Update baseline status UI
+    const baselineEl = document.getElementById('baseline-status');
+    const clearBtn   = document.getElementById('clear-snapshot-btn');
+    if (baseline && baseline.savedAt) {
+      baselineEl.textContent = `Baseline: ${formatShortDate(baseline.savedAt)}`;
+      clearBtn.style.display = 'inline-flex';
+    } else {
+      baselineEl.textContent = 'No baseline saved';
+      clearBtn.style.display = 'none';
+    }
+
+    renderKpis(rows, totalUnlocks, baseline);
+    renderChart(rows, totalUnlocks);
+    renderTable(rows, totalUnlocks);
+  }
+
+  function renderKpis(rows, totalUnlocks, baseline) {
+    const totalEl   = document.getElementById('kpi-total-unlocks');
+    const totalSub  = document.getElementById('kpi-total-sub');
+    const avgEl     = document.getElementById('kpi-avg-unlocks');
+    const avgSub    = document.getElementById('kpi-avg-sub');
+    const topEl     = document.getElementById('kpi-top-name');
+    const topSub    = document.getElementById('kpi-top-sub');
+    const fastEl    = document.getElementById('kpi-fast-name');
+    const fastSub   = document.getElementById('kpi-fast-sub');
+
+    totalEl.textContent = totalUnlocks.toLocaleString();
+    totalSub.innerHTML = '';
+    const countSpan = document.createElement('span');
+    countSpan.textContent = `across ${rows.length} collection${rows.length === 1 ? '' : 's'}`;
+    totalSub.appendChild(countSpan);
+
+    if (baseline && rows.length) {
+      let baselineKnownTotal = 0;
+      let deltaSum = 0;
+      for (const r of rows) {
+        if (r.delta !== null) {
+          deltaSum += r.delta;
+          baselineKnownTotal += 1;
+        }
+      }
+      if (baselineKnownTotal > 0) {
+        const dp = document.createElement('span');
+        dp.className = deltaSum > 0 ? 'pill pill-delta' : (deltaSum < 0 ? 'pill pill-delta-neg' : 'pill pill-delta-zero');
+        dp.textContent = `${deltaSum >= 0 ? '+' : ''}${deltaSum} since ${formatShortDate(baseline.savedAt)}`;
+        totalSub.appendChild(dp);
+      }
+    }
+
+    const avg = rows.length ? (totalUnlocks / rows.length) : 0;
+    const totalStories = rows.reduce((sum, r) => sum + r.storyCount, 0);
+    avgEl.textContent = avg.toFixed(1);
+    avgSub.textContent = `${totalStories.toLocaleString()} total stories`;
+
+    if (rows.length > 0) {
+      const topPack = rows.reduce((best, r) => (r.unlockCount > best.unlockCount ? r : best), rows[0]);
+      topEl.textContent = topPack.name;
+      topEl.title = topPack.name;
+      topSub.textContent = `${topPack.unlockCount.toLocaleString()} unlock${topPack.unlockCount === 1 ? '' : 's'} · ${topPack.sharePct.toFixed(1)}% share`;
+
+      const withAge = rows.filter(r => r.daysLiveFloat !== null);
+      const fastPool = withAge.length ? withAge : rows;
+      const fastPack = fastPool.reduce((best, r) => (r.unlocksPerDay > best.unlocksPerDay ? r : best), fastPool[0]);
+      fastEl.textContent = fastPack.name;
+      fastEl.title = fastPack.name;
+      fastSub.textContent = `${fastPack.unlocksPerDay.toFixed(2)}/day · ${formatDaysLive(fastPack.daysLiveFloat)} live`;
+    } else {
+      topEl.textContent = '—';
+      topEl.title = '';
+      topSub.textContent = 'No matching collections';
+      fastEl.textContent = '—';
+      fastEl.title = '';
+      fastSub.textContent = 'No matching collections';
+    }
+  }
+
+  function renderChart(rows, totalUnlocks) {
+    const titleEl = document.getElementById('chart-title');
+    const listEl  = document.getElementById('chart-list');
+    listEl.innerHTML = '';
+
+    let mode = 'unlocks';
+    if (sortCol === 'velocity') {
+      mode = 'velocity';
+      titleEl.textContent = 'Velocity by Unlocks / Day';
+    } else if (sortCol === 'delta') {
+      mode = 'delta';
+      titleEl.textContent = 'Growth Since Saved Baseline';
+    } else {
+      titleEl.textContent = 'Popularity by Total Unlocks';
+    }
+
+    if (!rows.length) {
+      const empty = document.createElement('div');
+      empty.style.cssText = 'color:var(--text-muted);font-size:0.88rem;padding:12px 0;';
+      empty.textContent = 'No collections match the current filter.';
+      listEl.appendChild(empty);
+      return;
+    }
+
+    const metricValue = (r) => {
+      if (mode === 'velocity') return r.unlocksPerDay;
+      if (mode === 'delta')    return Math.max(0, r.delta !== null ? r.delta : (r.isNewSinceBaseline ? r.unlockCount : 0));
+      return r.unlockCount;
+    };
+
+    const maxVal = Math.max(...rows.map(metricValue), 0);
+
+    rows.forEach((row, idx) => {
+      const item = document.createElement('div');
+      item.className = 'chart-row';
+
+      const rank = document.createElement('span');
+      rank.className = 'rank-badge' + (idx === 0 ? ' rank-1' : (idx <= 2 ? ` rank-${idx + 1}` : ''));
+      rank.textContent = `#${idx + 1}`;
+
+      const label = document.createElement('div');
+      label.className = 'chart-label';
+      label.appendChild(createIconElement(row));
+
+      const link = document.createElement('a');
+      link.className = 'chart-link';
+      link.href = reviewUrlFor(row.name);
+      link.textContent = row.name;
+      link.title = `Inspect ${row.name} in Story Review`;
+      label.appendChild(link);
+
+      if (!row.isPremium || row.isRetired) {
+        label.appendChild(createTypePill(row));
+      }
+
+      const track = document.createElement('div');
+      track.className = 'chart-track';
+      const fill = document.createElement('div');
+      fill.className = 'chart-fill';
+      const val = metricValue(row);
+      const pctWidth = maxVal > 0 ? Math.max(val > 0 ? 2 : 0, (val / maxVal) * 100) : 0;
+      fill.style.width = `${pctWidth.toFixed(1)}%`;
+      track.appendChild(fill);
+
+      const metric = document.createElement('div');
+      metric.className = 'chart-metric';
+
+      const strong = document.createElement('strong');
+      if (mode === 'velocity') {
+        strong.textContent = `${row.unlocksPerDay.toFixed(2)}/d`;
+        metric.appendChild(strong);
+        const sub = document.createElement('span');
+        sub.className = 'muted';
+        sub.textContent = `(${row.unlockCount})`;
+        metric.appendChild(sub);
+      } else if (mode === 'delta') {
+        if (row.delta !== null) {
+          strong.textContent = `${row.delta >= 0 ? '+' : ''}${row.delta}`;
+        } else if (row.isNewSinceBaseline) {
+          strong.textContent = `+${row.unlockCount}`;
+        } else {
+          strong.textContent = '—';
+        }
+        metric.appendChild(strong);
+        const sub = document.createElement('span');
+        sub.className = 'muted';
+        sub.textContent = `(${row.unlockCount} tot)`;
+        metric.appendChild(sub);
+      } else {
+        strong.textContent = row.unlockCount.toLocaleString();
+        metric.appendChild(strong);
+        const sub = document.createElement('span');
+        sub.className = 'muted';
+        sub.textContent = `${row.sharePct.toFixed(1)}%`;
+        metric.appendChild(sub);
+      }
+
+      if (mode !== 'delta') {
+        const dp = createDeltaPill(row);
+        if (dp) metric.appendChild(dp);
+      }
+
+      item.appendChild(rank);
+      item.appendChild(label);
+      item.appendChild(track);
+      item.appendChild(metric);
+      listEl.appendChild(item);
+    });
+  }
+
+  function renderTable(rows, totalUnlocks) {
+    document.getElementById('table-subtitle').textContent =
+      `${rows.length} collection${rows.length === 1 ? '' : 's'}`;
+
+    // Sort header indicators
+    document.querySelectorAll('thead th.sortable').forEach(th => {
+      const ind = th.querySelector('.sort-ind');
+      if (th.dataset.col === sortCol) {
+        ind.textContent = sortDir === 'asc' ? '▲' : '▼';
+      } else {
+        ind.textContent = '';
+      }
+    });
+
+    const tbody = document.getElementById('table-body');
+    const tfoot = document.getElementById('table-foot');
+    tbody.innerHTML = '';
+    tfoot.innerHTML = '';
+
+    if (!rows.length) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 10;
+      td.style.cssText = 'text-align:center;color:var(--text-muted);padding:28px;';
+      td.textContent = 'No collections match the current filter.';
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+
+    let totalStories = 0;
+    let sumUnlocksPerDay = 0;
+
+    rows.forEach((row, idx) => {
+      totalStories += row.storyCount;
+      sumUnlocksPerDay += row.unlocksPerDay;
+
+      const tr = document.createElement('tr');
+
+      const tdRank = document.createElement('td');
+      tdRank.textContent = String(idx + 1);
+      tr.appendChild(tdRank);
+
+      const tdCol = document.createElement('td');
+      const colWrap = document.createElement('div');
+      colWrap.className = 'col-cell';
+      colWrap.appendChild(createIconElement(row));
+
+      const meta = document.createElement('div');
+      meta.className = 'col-meta';
+      const link = document.createElement('a');
+      link.className = 'chart-link';
+      link.href = reviewUrlFor(row.name);
+      link.textContent = row.name;
+      link.title = `Open ${row.name} in Story Review`;
+      meta.appendChild(link);
+
+      if (row.packId) {
+        const packEl = document.createElement('span');
+        packEl.className = 'col-pack';
+        packEl.textContent = row.packId;
+        meta.appendChild(packEl);
+      }
+
+      colWrap.appendChild(meta);
+      tdCol.appendChild(colWrap);
+      tr.appendChild(tdCol);
+
+      const tdType = document.createElement('td');
+      tdType.appendChild(createTypePill(row));
+      tr.appendChild(tdType);
+
+      const tdStories = document.createElement('td');
+      tdStories.className = 'num';
+      tdStories.textContent = String(row.storyCount);
+      tr.appendChild(tdStories);
+
+      const tdUnlocks = document.createElement('td');
+      tdUnlocks.className = 'num';
+      const uWrap = document.createElement('span');
+      uWrap.className = 'unlock-cell';
+      const uStrong = document.createElement('strong');
+      uStrong.textContent = row.unlockCount.toLocaleString();
+      uWrap.appendChild(uStrong);
+      const dp = createDeltaPill(row);
+      if (dp) uWrap.appendChild(dp);
+      tdUnlocks.appendChild(uWrap);
+      tr.appendChild(tdUnlocks);
+
+      const tdShare = document.createElement('td');
+      tdShare.className = 'num';
+      tdShare.textContent = `${row.sharePct.toFixed(1)}%`;
+      tr.appendChild(tdShare);
+
+      const tdDays = document.createElement('td');
+      tdDays.className = 'num';
+      tdDays.textContent = formatDaysLive(row.daysLiveFloat);
+      tr.appendChild(tdDays);
+
+      const tdVel = document.createElement('td');
+      tdVel.className = 'num';
+      tdVel.textContent = row.daysLiveFloat !== null ? `${row.unlocksPerDay.toFixed(2)}` : '—';
+      tr.appendChild(tdVel);
+
+      const tdUp = document.createElement('td');
+      tdUp.textContent = formatIsoDate(row.uploadedAt);
+      tr.appendChild(tdUp);
+
+      const tdIcon = document.createElement('td');
+      const iconBadge = document.createElement('span');
+      iconBadge.className = 'pill';
+      iconBadge.textContent = row.iconStatus;
+      if (row.iconImage) iconBadge.title = row.iconImage;
+      tdIcon.appendChild(iconBadge);
+      tr.appendChild(tdIcon);
+
+      tbody.appendChild(tr);
+    });
+
+    // Footer summary
+    const ftr = document.createElement('tr');
+    const avgVel = rows.length ? (sumUnlocksPerDay / rows.length) : 0;
+
+    const cells = [
+      { text: '', cls: '' },
+      { text: `Total / Avg (${rows.length} collections)`, cls: '' },
+      { text: '', cls: '' },
+      { text: totalStories.toLocaleString(), cls: 'num' },
+      { text: totalUnlocks.toLocaleString(), cls: 'num' },
+      { text: totalUnlocks > 0 ? '100.0%' : '0.0%', cls: 'num' },
+      { text: '', cls: 'num' },
+      { text: `${avgVel.toFixed(2)} avg`, cls: 'num' },
+      { text: '', cls: '' },
+      { text: '', cls: '' }
+    ];
+
+    for (const cell of cells) {
+      const td = document.createElement('td');
+      if (cell.cls) td.className = cell.cls;
+      td.textContent = cell.text;
+      ftr.appendChild(td);
+    }
+    tfoot.appendChild(ftr);
+  }
+
+  // ── CSV Export ──────────────────────────────────────────────────────────────
+  function escapeCsvCell(val) {
+    const str = val === null || val === undefined ? '' : String(val);
+    if (/[",\r\n]/.test(str)) {
+      return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+  }
+
+  function exportCsv() {
+    const { rows } = getFilteredAndSorted();
+    if (!rows.length) return;
+
+    const headers = [
+      'Rank', 'Collection', 'PackId', 'Type', 'Retired', 'CreditCost',
+      'Stories', 'Unlocks', 'BaselineDelta', 'SharePct', 'DaysLive',
+      'UnlocksPerDay', 'UploadedAt', 'IconStatus'
+    ];
+
+    const lines = [headers.join(',')];
+    rows.forEach((r, idx) => {
+      const daysLive = r.daysLiveFloat !== null ? r.daysLiveFloat.toFixed(2) : '';
+      const vel      = r.daysLiveFloat !== null ? r.unlocksPerDay.toFixed(4) : '';
+      const deltaStr = r.delta !== null ? String(r.delta) : (r.isNewSinceBaseline ? 'NEW' : '');
+      const rowVals = [
+        idx + 1,
+        r.name,
+        r.packId,
+        r.isPremium ? 'Premium' : 'Free',
+        r.isRetired ? 'true' : 'false',
+        r.creditCost,
+        r.storyCount,
+        r.unlockCount,
+        deltaStr,
+        r.sharePct.toFixed(2),
+        daysLive,
+        vel,
+        r.uploadedAt,
+        r.iconStatus
+      ];
+      lines.push(rowVals.map(escapeCsvCell).join(','));
+    });
+
+    const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    a.href     = url;
+    a.download = `radlibs-popularity-${currentDb}-${dateStamp}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  // ── Startup ─────────────────────────────────────────────────────────────────
+  if (isLockedOut()) {
+    document.getElementById('auth-error').textContent = 'Too many failed attempts.';
+    startCountdown();
+  }
+
+  if (sessionStorage.getItem(SESSION_KEY)) {
+    showApp();
+  }
+</script>
+</body>
+</html>

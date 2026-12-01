@@ -394,6 +394,7 @@
       ✕ Mismatches only
     </label>
     <span id="story-count"></span>
+    <a id="dashboard-link" class="btn btn-secondary" href="dashboard.html" style="padding:8px 14px;font-size:0.82rem;text-decoration:none;">📊 Dashboard</a>
     <button class="btn btn-secondary" onclick="logout()" style="padding:8px 14px;font-size:0.82rem;">Log out</button>
   </div>
   <div class="main">
@@ -409,7 +410,20 @@
     prod: 'https://radlibsapp-default-rtdb.firebaseio.com',
     dev:  'https://radlibsapp-dev.firebaseio.com'
   };
-  let DB_URL = DB_URLS.prod;
+  const urlParams       = new URLSearchParams(window.location.search);
+  const initialDb       = urlParams.get('db');
+  let DB_URL            = (initialDb && DB_URLS[initialDb]) ? DB_URLS[initialDb] : DB_URLS.prod;
+  let pendingCollection = urlParams.get('collection') || '';
+
+  if (initialDb && DB_URLS[initialDb]) {
+    document.getElementById('db-select').value = initialDb;
+  }
+
+  function updateDashboardLink() {
+    const sel = document.getElementById('db-select').value;
+    document.getElementById('dashboard-link').href = `dashboard.html?db=${encodeURIComponent(sel)}`;
+  }
+  updateDashboardLink();
   const PASS_HASH     = '852e7ab220b8ef8b902bb2a6bbc8c8ba611ef55e8ea42d7f6f82c3e2f87fe6fa';
   const SUPPORT_EMAIL = 'support@sagacious-apps.com';
   const SESSION_KEY   = 'rl_review_auth';
@@ -540,6 +554,7 @@
   function switchDatabase() {
     const sel = document.getElementById('db-select').value;
     DB_URL = DB_URLS[sel];
+    updateDashboardLink();
     document.getElementById('loading-msg').style.display = 'block';
     document.getElementById('loading-msg').textContent = 'Loading stories from Firebase…';
     document.getElementById('story-list').innerHTML = '';
@@ -579,6 +594,12 @@
         for (const story of list) {
           allStories.push({ ...story, _category: category });
         }
+      }
+
+      if (pendingCollection) {
+        const match = Array.from(select.options).some(o => o.value === pendingCollection);
+        if (match) select.value = pendingCollection;
+        pendingCollection = '';
       }
 
       document.getElementById('loading-msg').style.display = 'none';
