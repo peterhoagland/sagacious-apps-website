@@ -551,6 +551,46 @@
       gap: 6px;
     }
 
+    .promo-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .promo-kpi-box {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .promo-kpi-box .kpi-value {
+      font-size: 1.32rem;
+    }
+
+    .promo-note {
+      margin-top: 12px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .pill-live {
+      background: #17332a;
+      border-color: #22c55e66;
+      color: var(--success);
+    }
+
+    .pill-sched {
+      background: #1d2d44;
+      border-color: #60a5fa66;
+      color: #93c5fd;
+    }
+
     /* ── Scrollbar ── */
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: var(--bg); }
@@ -682,6 +722,55 @@
           </table>
         </div>
       </div>
+
+      <!-- BOGO & Promo Performance -->
+      <div class="panel" id="promo-panel">
+        <div class="panel-header">
+          <div class="panel-title">🏷️ BOGO &amp; Promo Performance</div>
+          <div class="panel-subtitle" id="promo-subtitle">Offers from /story_packs/_sales &amp; aggregate metrics</div>
+        </div>
+        <div class="promo-kpi-grid">
+          <div class="promo-kpi-box">
+            <div class="kpi-label">Promo Redemptions</div>
+            <div class="kpi-value" id="promo-kpi-redemptions">0</div>
+            <div class="kpi-sub" id="promo-kpi-redemptions-sub">Across all offers</div>
+          </div>
+          <div class="promo-kpi-box">
+            <div class="kpi-label">Promo Revenue</div>
+            <div class="kpi-value" id="promo-kpi-revenue">$0.00</div>
+            <div class="kpi-sub" id="promo-kpi-revenue-sub">Gross IAP value</div>
+          </div>
+          <div class="promo-kpi-box">
+            <div class="kpi-label">Bonus Credits Granted</div>
+            <div class="kpi-value" id="promo-kpi-bonus">0</div>
+            <div class="kpi-sub" id="promo-kpi-bonus-sub">Free BOGO credits</div>
+          </div>
+          <div class="promo-kpi-box">
+            <div class="kpi-label">Post-BOGO Repeat Buyers</div>
+            <div class="kpi-value" id="promo-kpi-repeat">0</div>
+            <div class="kpi-sub" id="promo-kpi-repeat-sub">—</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Offer</th>
+                <th>Status</th>
+                <th>Target SKU</th>
+                <th class="num">Bonus</th>
+                <th>Window</th>
+                <th class="num">Redemptions</th>
+                <th class="num">Bonus Granted</th>
+                <th class="num">Est. Revenue</th>
+                <th class="num">Repeat Buyers</th>
+              </tr>
+            </thead>
+            <tbody id="promo-table-body"></tbody>
+          </table>
+        </div>
+        <div class="promo-note" id="promo-note" style="display:none;"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -706,6 +795,8 @@
   let DB_URL = DB_URLS[currentDb];
 
   let allCollections = [];
+  let salesConfigMap = {};
+  let salesStatsMap  = {};
   let sortCol = 'unlocks';
   let sortDir = 'desc';
   let countdownTimer = null;
@@ -930,9 +1021,11 @@
 
   async function loadDashboardData() {
     try {
-      const [radlibsData, iconsMap] = await Promise.all([
+      const [radlibsData, iconsMap, rawSales, rawSalesStats] = await Promise.all([
         fetchJsonSafe(`${DB_URL}/radlibs.json`, false),
-        fetchJsonSafe(`${DB_URL}/story_packs/_icons.json`, true)
+        fetchJsonSafe(`${DB_URL}/story_packs/_icons.json`, true),
+        fetchJsonSafe(`${DB_URL}/story_packs/_sales.json`, true),
+        fetchJsonSafe(`${DB_URL}/story_packs/_sales_stats.json`, true)
       ]);
 
       document.getElementById('loading-msg').style.display = 'none';
@@ -943,6 +1036,8 @@
       }
 
       allCollections = normalizeCollections(radlibsData, iconsMap);
+      salesConfigMap = (rawSales && typeof rawSales === 'object') ? rawSales : {};
+      salesStatsMap  = (rawSalesStats && typeof rawSalesStats === 'object') ? rawSalesStats : {};
       document.getElementById('dashboard-content').style.display = 'block';
       document.getElementById('last-updated').textContent = `Updated ${formatTime(new Date())}`;
 
@@ -1219,6 +1314,175 @@
     renderKpis(rows, totalUnlocks, baseline);
     renderChart(rows, totalUnlocks);
     renderTable(rows, totalUnlocks);
+    renderPromoPerformance();
+  }
+
+  function renderPromoPerformance() {
+    const defaultFirstBogo = {
+      title: 'First-Time BOGO!',
+      targetProductId: 'credits_1',
+      bonusCredits: 1,
+      enabled: true,
+      maxRedemptionsPerAccount: 1,
+      startUtc: null,
+      endUtc: null
+    };
+
+    const offerIds = new Set(['first_purchase_bogo']);
+    Object.keys(salesConfigMap || {}).forEach(k => offerIds.add(k));
+    Object.keys(salesStatsMap  || {}).forEach(k => offerIds.add(k));
+
+    const nowMs = Date.now();
+    const offerRows = [];
+    let totRedemptions = 0;
+    let totRevenueCents = 0;
+    let totBonus = 0;
+    let totRepeat = 0;
+    let firstBogoRedemptions = 0;
+
+    for (const id of offerIds) {
+      const cfg = {
+        ...(id === 'first_purchase_bogo' ? defaultFirstBogo : {}),
+        ...((salesConfigMap && salesConfigMap[id]) ? salesConfigMap[id] : {})
+      };
+      const st = (salesStatsMap && salesStatsMap[id]) ? salesStatsMap[id] : {};
+
+      const redemptions  = Number(st.redemptions || 0);
+      const bonusGranted = Number(st.bonusCredits || 0);
+      const revenueCents = Number(st.revenueCents || 0);
+      const repeatBuyers = Number(st.repeatBuyers || 0);
+
+      totRedemptions  += redemptions;
+      totRevenueCents += revenueCents;
+      totBonus        += bonusGranted;
+      totRepeat       += repeatBuyers;
+      if (id === 'first_purchase_bogo') firstBogoRedemptions = redemptions;
+
+      const enabled  = cfg.enabled !== false;
+      const startMs  = cfg.startUtc ? Date.parse(cfg.startUtc) : NaN;
+      const endMs    = cfg.endUtc   ? Date.parse(cfg.endUtc)   : NaN;
+
+      let statusLabel = 'LIVE';
+      let statusCls   = 'pill-live';
+      if (!enabled) {
+        statusLabel = 'PAUSED';
+        statusCls   = 'pill-retired';
+      } else if (!Number.isNaN(startMs) && nowMs < startMs) {
+        statusLabel = 'SCHEDULED';
+        statusCls   = 'pill-sched';
+      } else if (!Number.isNaN(endMs) && nowMs > endMs) {
+        statusLabel = 'ENDED';
+        statusCls   = 'pill-delta-zero';
+      } else if (!cfg.endUtc) {
+        statusLabel = 'EVERGREEN';
+        statusCls   = 'pill-live';
+      }
+
+      let windowText = 'Always Active';
+      if (cfg.startUtc || cfg.endUtc) {
+        const sTxt = cfg.startUtc ? formatIsoDate(cfg.startUtc) : 'Now';
+        const eTxt = cfg.endUtc   ? formatIsoDate(cfg.endUtc)   : 'Ongoing';
+        windowText = `${sTxt} → ${eTxt}`;
+      }
+
+      offerRows.push({
+        id,
+        title: cfg.title || id,
+        targetProductId: cfg.targetProductId || 'credits_1',
+        bonusCredits: Number(cfg.bonusCredits ?? 1),
+        statusLabel,
+        statusCls,
+        windowText,
+        redemptions,
+        bonusGranted,
+        revenueCents,
+        repeatBuyers
+      });
+    }
+
+    document.getElementById('promo-kpi-redemptions').textContent = totRedemptions.toLocaleString();
+    document.getElementById('promo-kpi-redemptions-sub').textContent = `${offerRows.length} tracked offer${offerRows.length === 1 ? '' : 's'}`;
+    document.getElementById('promo-kpi-revenue').textContent = `$${(totRevenueCents / 100).toFixed(2)}`;
+    document.getElementById('promo-kpi-bonus').textContent = totBonus.toLocaleString();
+    document.getElementById('promo-kpi-repeat').textContent = totRepeat.toLocaleString();
+
+    const repeatRateSub = document.getElementById('promo-kpi-repeat-sub');
+    if (firstBogoRedemptions > 0) {
+      const pct = ((totRepeat / firstBogoRedemptions) * 100).toFixed(1);
+      repeatRateSub.textContent = `${pct}% of 1st-Time BOGO buyers`;
+    } else {
+      repeatRateSub.textContent = 'Buys after 1st-Time BOGO';
+    }
+
+    const tbody = document.getElementById('promo-table-body');
+    tbody.innerHTML = '';
+
+    for (const row of offerRows) {
+      const tr = document.createElement('tr');
+
+      const tdOffer = document.createElement('td');
+      const wrap = document.createElement('div');
+      wrap.className = 'col-meta';
+      const titleEl = document.createElement('strong');
+      titleEl.textContent = row.title;
+      const idEl = document.createElement('span');
+      idEl.className = 'col-pack';
+      idEl.textContent = row.id;
+      wrap.appendChild(titleEl);
+      wrap.appendChild(idEl);
+      tdOffer.appendChild(wrap);
+      tr.appendChild(tdOffer);
+
+      const tdStatus = document.createElement('td');
+      const stPill = document.createElement('span');
+      stPill.className = `pill ${row.statusCls}`;
+      stPill.textContent = row.statusLabel;
+      tdStatus.appendChild(stPill);
+      tr.appendChild(tdStatus);
+
+      const tdSku = document.createElement('td');
+      tdSku.textContent = row.targetProductId;
+      tr.appendChild(tdSku);
+
+      const tdBonus = document.createElement('td');
+      tdBonus.className = 'num';
+      tdBonus.textContent = `+${row.bonusCredits}`;
+      tr.appendChild(tdBonus);
+
+      const tdWin = document.createElement('td');
+      tdWin.textContent = row.windowText;
+      tr.appendChild(tdWin);
+
+      const tdRed = document.createElement('td');
+      tdRed.className = 'num';
+      tdRed.textContent = row.redemptions.toLocaleString();
+      tr.appendChild(tdRed);
+
+      const tdBonGr = document.createElement('td');
+      tdBonGr.className = 'num';
+      tdBonGr.textContent = row.bonusGranted.toLocaleString();
+      tr.appendChild(tdBonGr);
+
+      const tdRev = document.createElement('td');
+      tdRev.className = 'num';
+      tdRev.textContent = `$${(row.revenueCents / 100).toFixed(2)}`;
+      tr.appendChild(tdRev);
+
+      const tdRep = document.createElement('td');
+      tdRep.className = 'num';
+      tdRep.textContent = row.repeatBuyers.toLocaleString();
+      tr.appendChild(tdRep);
+
+      tbody.appendChild(tr);
+    }
+
+    const noteEl = document.getElementById('promo-note');
+    if (Object.keys(salesStatsMap || {}).length === 0) {
+      noteEl.style.display = 'block';
+      noteEl.textContent = 'No aggregate promo redemptions recorded in /story_packs/_sales_stats yet. Ensure the _sales_stats rule from FIREBASE_SECURITY_RULES.md is published in Firebase Console once players start redeeming offers.';
+    } else {
+      noteEl.style.display = 'none';
+    }
   }
 
   function renderKpis(rows, totalUnlocks, baseline) {
